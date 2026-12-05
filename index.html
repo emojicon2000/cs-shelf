@@ -136,7 +136,7 @@ async function addFile(file){
   else if(ext==='txt')info={title:'',author:'',genre:'',series:'',cover:''};
   else if(ext==='pdf')info=await pdfInfo(file);
   else{toast('Only EPUB, PDF and TXT files open so far: '+file.name);return}
- }catch(e){toast(e.message==='drm'?file.name+' is copy-protected, so it cannot be opened.':'Could not read '+file.name+'.');return}
+ }catch(e){toast(e.message==='drm'?file.name+' is copy-protected, so it cannot be opened.':'Could not read '+file.name+' ('+(e&&e.message||e)+')');return}
  info.title=info.title||file.name.replace(/\.[^.]+$/,'');
  const b={id:crypto.randomUUID(),...info,type:ext,added:Date.now(),order:books.length?Math.max(...books.map(x=>x.order))+1:0,progress:0,dropped:false,rating:0,review:''};
  await tx('f','readwrite',s=>s.put(file,b.id));await saveMeta(b);books.push(b);render();window.onBookAdded&&onBookAdded(b);
@@ -192,7 +192,7 @@ function details(b,miss){
  o.onclick=e=>{if(e.target===o)o.hidden=true}
 }
 $('#setb').onclick=()=>{$('#menu').hidden=true;const o=$('#ov');o.hidden=false;
- o.innerHTML=`<div class="sheet"><label>Name of your library<input id="nm" value="${esc(S.name)}"></label><label>Load the Starborn font (.ttf, .otf or .woff from dafont.com)<input id="ff" type="file" accept=".ttf,.otf,.woff,.woff2"></label><div class="warn">Books and reading progress sync through your own Google Drive, in a folder called cs-shelf. Review sharing is not added yet. Version 8.</div><button id="cls">Done</button></div>`;
+ o.innerHTML=`<div class="sheet"><label>Name of your library<input id="nm" value="${esc(S.name)}"></label><label>Load the Starborn font (.ttf, .otf or .woff from dafont.com)<input id="ff" type="file" accept=".ttf,.otf,.woff,.woff2"></label><div class="warn">Books and reading progress sync through your own Google Drive, in a folder called cs-shelf. Review sharing is not added yet. Version 9.</div><button id="cls">Done</button></div>`;
  $('#nm').oninput=e=>{S.name=e.target.value||"C's Shelf";sv();render()};
  $('#ff').onchange=async e=>{const f=e.target.files[0];if(!f)return;await tx('f','readwrite',s=>s.put(f,'font'));await loadFont();toast('Font loaded')};
  $('#cls').onclick=()=>o.hidden=true;o.onclick=e=>{if(e.target===o)o.hidden=true}};
@@ -364,9 +364,11 @@ async function pickDone(d){
   try{
    toast('Importing '+x.name+'…');
    const bl=await(await gf(`${API}/${x.id}?alt=media`)).blob();
+   toast('Downloaded '+Math.round(bl.size/1024)+' KB, adding…');
    const ext={'application/epub+zip':'epub','application/pdf':'pdf','text/plain':'txt'}[x.mimeType];
    const nm=/\.(epub|pdf|txt)$/i.test(x.name)?x.name:x.name+'.'+(ext||'epub');
-   await addFile(new File([bl],nm))
+   await addFile(new File([bl],nm));
+   toast('Added: '+nm)
   }catch(e){toast('Could not import '+x.name+' ('+(e&&e.message||'error')+')')}
  }
 }
