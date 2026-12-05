@@ -363,7 +363,7 @@ function pick(){
   gapi.load('picker',()=>{
    const v=new google.picker.DocsView().setMimeTypes('application/epub+zip,application/pdf,text/plain,application/octet-stream');
    new google.picker.PickerBuilder().addView(v).setOAuthToken(t).setDeveloperKey(KEY).setAppId(PN).setOrigin(location.protocol+'//'+location.host).enableFeature(google.picker.Feature.MULTISELECT_ENABLED).setCallback(async d=>{
-    if(d.action!=='picked')return;
+    toast('Picker: '+d.action+(d.docs?' ('+d.docs.length+' files)':''));if(d.action!=='picked')return;
     for(const x of d.docs||[]){
      try{
       toast('Importing '+x.name+'…');
