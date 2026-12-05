@@ -299,7 +299,7 @@ const valid=()=>tok&&Date.now()<tokExp;
 function initAuth(){
  tc=google.accounts.oauth2.initTokenClient({client_id:CID,scope:'https://www.googleapis.com/auth/drive.file',
   callback:r=>{const ok=!!r.access_token;if(ok){tok=r.access_token;tokExp=Date.now()+(r.expires_in-60)*1000;S.signed=1;sv();$('#gate').hidden=true;if(first){first=false;sync()}}waiters.splice(0).forEach(w=>w(ok?tok:null))},
-  error_callback:()=>{if(first&&navigator.onLine)$('#gate').hidden=false;waiters.splice(0).forEach(w=>w(null))}})
+  error_callback:()=>{if(first&&!S.signed&&navigator.onLine)$('#gate').hidden=false;waiters.splice(0).forEach(w=>w(null))}})
 }
 function getTok(){return new Promise(res=>{if(valid())return res(tok);if(!tc)return res(null);waiters.push(res);if(waiters.length===1)tc.requestAccessToken({prompt:''})})}
 async function gf(u,o={}){const t=await getTok();if(!t)throw new Error('auth');const r=await fetch(u,{...o,headers:{...(o.headers||{}),Authorization:'Bearer '+t}});if(!r.ok)throw new Error(r.status);return r}
@@ -346,7 +346,7 @@ async function pull(){
 }
 async function sync(force){
  if(syncing||!navigator.onLine)return;
- if(!valid()&&!force){getTok().then(t=>{if(t)sync()});return}
+ if(!valid()&&!force)return;
  syncing=true;
  try{await pull();for(const b of books)if(!b.fileId)await upBook(b);if(dirty||force){await putLib();dirty=false}}catch(e){}
  syncing=false
@@ -369,10 +369,12 @@ function pick(){
   })
  })
 }
+let lastTry=0;
+document.addEventListener('pointerdown',()=>{if(S.signed&&tc&&!valid()&&!waiters.length&&navigator.onLine&&Date.now()-lastTry>120000){lastTry=Date.now();first=true;getTok()}},true);
 $('#drvb').onclick=pick;
 $('#syncb').onclick=()=>{$('#menu').hidden=true;toast('Syncing…');sync(true).then(()=>toast('Sync finished'))};
 $('#gbtn').onclick=()=>{first=true;tc?tc.requestAccessToken({prompt:''}):toast('Google is still loading, try again')};
 $('#gskip').onclick=()=>{$('#gate').hidden=true};
-const iv=setInterval(()=>{if(window.google&&google.accounts&&google.accounts.oauth2){clearInterval(iv);initAuth();if(S.signed)tc.requestAccessToken({prompt:''});else $('#gate').hidden=false}},400);
+const iv=setInterval(()=>{if(window.google&&google.accounts&&google.accounts.oauth2){clearInterval(iv);initAuth();if(!S.signed)$('#gate').hidden=false}},400);
 setTimeout(()=>clearInterval(iv),20000);
 </script></body></html>
