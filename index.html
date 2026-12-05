@@ -46,7 +46,7 @@ h2 small{opacity:.7}
 #flow p{margin:0 0 .7em;text-align:justify;hyphens:auto}
 #flow h3{margin:.4em 0 .7em}
 #tap{position:absolute;inset:0}
-#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 14px;border-radius:10px;z-index:30;max-width:90%}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 14px;border-radius:10px;z-index:3000;max-width:90%}
 @media(max-width:480px){h1{font-size:15px}.book{width:72px}.cv{height:104px}.row{--th:116px}}
 #gate{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px}
 #gate h1{flex:none;font-size:26px}
@@ -192,7 +192,7 @@ function details(b,miss){
  o.onclick=e=>{if(e.target===o)o.hidden=true}
 }
 $('#setb').onclick=()=>{$('#menu').hidden=true;const o=$('#ov');o.hidden=false;
- o.innerHTML=`<div class="sheet"><label>Name of your library<input id="nm" value="${esc(S.name)}"></label><label>Load the Starborn font (.ttf, .otf or .woff from dafont.com)<input id="ff" type="file" accept=".ttf,.otf,.woff,.woff2"></label><div class="warn">Books and reading progress sync through your own Google Drive, in a folder called cs-shelf. Review sharing is not added yet.</div><button id="cls">Done</button></div>`;
+ o.innerHTML=`<div class="sheet"><label>Name of your library<input id="nm" value="${esc(S.name)}"></label><label>Load the Starborn font (.ttf, .otf or .woff from dafont.com)<input id="ff" type="file" accept=".ttf,.otf,.woff,.woff2"></label><div class="warn">Books and reading progress sync through your own Google Drive, in a folder called cs-shelf. Review sharing is not added yet. Version 8.</div><button id="cls">Done</button></div>`;
  $('#nm').oninput=e=>{S.name=e.target.value||"C's Shelf";sv();render()};
  $('#ff').onchange=async e=>{const f=e.target.files[0];if(!f)return;await tx('f','readwrite',s=>s.put(f,'font'));await loadFont();toast('Font loaded')};
  $('#cls').onclick=()=>o.hidden=true;o.onclick=e=>{if(e.target===o)o.hidden=true}};
@@ -357,23 +357,25 @@ window.onBookDeleted=b=>{dirty=true;if(b.fileId&&valid())gf(`${API}/${b.fileId}`
 setInterval(sync,60000);
 addEventListener('online',()=>sync());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+async function pickDone(d){
+ toast('Picker: '+d.action+(d.docs?' ('+d.docs.length+' files)':''));
+ if(d.action!=='picked')return;
+ for(const x of d.docs||[]){
+  try{
+   toast('Importing '+x.name+'…');
+   const bl=await(await gf(`${API}/${x.id}?alt=media`)).blob();
+   const ext={'application/epub+zip':'epub','application/pdf':'pdf','text/plain':'txt'}[x.mimeType];
+   const nm=/\.(epub|pdf|txt)$/i.test(x.name)?x.name:x.name+'.'+(ext||'epub');
+   await addFile(new File([bl],nm))
+  }catch(e){toast('Could not import '+x.name+' ('+(e&&e.message||'error')+')')}
+ }
+}
 function pick(){
  getTok().then(t=>{
   if(!t)return toast('Sign in first (star logo, then Sync now)');
   gapi.load('picker',()=>{
    const v=new google.picker.DocsView().setMimeTypes('application/epub+zip,application/pdf,text/plain,application/octet-stream');
-   new google.picker.PickerBuilder().addView(v).setOAuthToken(t).setDeveloperKey(KEY).setAppId(PN).setOrigin(location.protocol+'//'+location.host).enableFeature(google.picker.Feature.MULTISELECT_ENABLED).setCallback(async d=>{
-    toast('Picker: '+d.action+(d.docs?' ('+d.docs.length+' files)':''));if(d.action!=='picked')return;
-    for(const x of d.docs||[]){
-     try{
-      toast('Importing '+x.name+'…');
-      const bl=await(await gf(`${API}/${x.id}?alt=media`)).blob();
-      const ext={'application/epub+zip':'epub','application/pdf':'pdf','text/plain':'txt'}[x.mimeType];
-      const nm=/\.(epub|pdf|txt)$/i.test(x.name)?x.name:x.name+'.'+(ext||'epub');
-      await addFile(new File([bl],nm))
-     }catch(e){toast('Could not import '+x.name+' ('+(e&&e.message||'error')+')')}
-    }
-   }).build().setVisible(true)
+   new google.picker.PickerBuilder().addView(v).setOAuthToken(t).setDeveloperKey(KEY).setAppId(PN).setOrigin(location.protocol+'//'+location.host).enableFeature(google.picker.Feature.MULTISELECT_ENABLED).setCallback(d=>{pickDone(d)}).build().setVisible(true)
   })
  })
 }
