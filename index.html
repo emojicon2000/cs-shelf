@@ -362,9 +362,17 @@ function pick(){
   if(!t)return toast('Sign in first (star logo, then Sync now)');
   gapi.load('picker',()=>{
    const v=new google.picker.DocsView().setMimeTypes('application/epub+zip,application/pdf,text/plain,application/octet-stream');
-   new google.picker.PickerBuilder().addView(v).setOAuthToken(t).setDeveloperKey(KEY).setAppId(PN).setCallback(async d=>{
+   new google.picker.PickerBuilder().addView(v).setOAuthToken(t).setDeveloperKey(KEY).setAppId(PN).setOrigin(location.protocol+'//'+location.host).enableFeature(google.picker.Feature.MULTISELECT_ENABLED).setCallback(async d=>{
     if(d.action!=='picked')return;
-    for(const x of d.docs){try{const bl=await(await gf(`${API}/${x.id}?alt=media`)).blob();await addFile(new File([bl],x.name))}catch(e){toast('Could not import '+x.name)}}
+    for(const x of d.docs||[]){
+     try{
+      toast('Importing '+x.name+'…');
+      const bl=await(await gf(`${API}/${x.id}?alt=media`)).blob();
+      const ext={'application/epub+zip':'epub','application/pdf':'pdf','text/plain':'txt'}[x.mimeType];
+      const nm=/\.(epub|pdf|txt)$/i.test(x.name)?x.name:x.name+'.'+(ext||'epub');
+      await addFile(new File([bl],nm))
+     }catch(e){toast('Could not import '+x.name+' ('+(e&&e.message||'error')+')')}
+    }
    }).build().setVisible(true)
   })
  })
